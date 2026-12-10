@@ -1,5 +1,6 @@
 const form = document.querySelector('#search-form');
 const input = document.querySelector('#search-input');
+const bedsInput = document.querySelector('#beds-input');
 const results = document.querySelector('#results');
 const status = document.querySelector('#status');
 const resultCount = document.querySelector('#result-count');
@@ -34,7 +35,10 @@ function makeListingCard(listing) {
   const location = [listing.neighborhood, listing.city].filter(Boolean).join(' · ');
   const locationLabel = document.createElement('p');
   locationLabel.className = 'listing-location';
-  locationLabel.textContent = location || 'A lovely place to stay';
+  const bedCount = listing.beds === null
+    ? ''
+    : `${listing.beds} ${listing.beds === 1 ? 'bed' : 'beds'}`;
+  locationLabel.textContent = [location, bedCount].filter(Boolean).join(' · ') || 'A lovely place to stay';
 
   const name = document.createElement('h3');
   name.textContent = listing.name;
@@ -67,11 +71,12 @@ function makeListingCard(listing) {
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const query = input.value.trim();
+  const minBeds = bedsInput.value.trim();
 
   if (!query) {
     results.replaceChildren();
     resultCount.textContent = '';
-    status.textContent = 'Enter a city or neighborhood to find matching stays.';
+    status.textContent = 'Enter a city or neighborhood to find matching stays, then narrow by beds.';
     input.focus();
     return;
   }
@@ -81,14 +86,19 @@ form.addEventListener('submit', async (event) => {
   results.replaceChildren();
 
   try {
-    const response = await fetch(`/api/listings?${new URLSearchParams({ q: query })}`);
+    const searchParams = new URLSearchParams({ q: query });
+    if (minBeds) {
+      searchParams.set('minBeds', minBeds);
+    }
+    const response = await fetch(`/api/listings?${searchParams}`);
     const payload = await response.json();
     if (!response.ok) {
       throw new Error(payload.error || 'Search failed.');
     }
 
     if (payload.length === 0) {
-      status.textContent = `No stays found for “${query}”. Try another city or neighborhood.`;
+      const bedNote = minBeds ? ` with at least ${minBeds} beds` : '';
+      status.textContent = `No stays found for “${query}”${bedNote}. Try another search.`;
       return;
     }
 

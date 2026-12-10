@@ -4,3 +4,5 @@ One line per request to the AI: date, the prompt, what it did. (The agent adds t
 
 2026-12-10 — “Set up this project for me: ask me for the class password and put it in .env, set TEAM to my team (ask me), and run npm run check to make sure you can reach the database. Then look at a few real documents in sample_airbnb.listingsAndReviews and build my first page: a search box for city or neighborhood, showing the matching listings as cards with photo, name, price per night and rating. Start the app and tell me how to open it.” — Configured the local database settings and built a MongoDB-backed search page for Airbnb listings.
 
+2026-12-10 — “Our app helps friends plan trips together through a bed filter and shared trip board where users can add and vote on listings. Our database challenge is preventing double bookings with a unique index. So we should do the first filter first.” — Added a minimum-beds filter to listing search and displayed bed counts on matching cards.
+

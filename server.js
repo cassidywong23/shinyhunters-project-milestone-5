@@ -16,12 +16,25 @@ app.use(express.static('public'));
 
 app.get('/api/listings', async (req, res) => {
   const search = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const minBedsParameter = req.query.minBeds;
 
   if (!search) {
     return res.json([]);
   }
   if (search.length > 80) {
     return res.status(400).json({ error: 'Search must be 80 characters or fewer.' });
+  }
+
+  let minBeds;
+  if (minBedsParameter !== undefined && minBedsParameter !== '') {
+    if (typeof minBedsParameter !== 'string') {
+      return res.status(400).json({ error: 'Minimum beds must be a whole number from 1 to 25.' });
+    }
+
+    minBeds = Number(minBedsParameter);
+    if (!Number.isInteger(minBeds) || minBeds < 1 || minBeds > 25) {
+      return res.status(400).json({ error: 'Minimum beds must be a whole number from 1 to 25.' });
+    }
   }
 
   const pattern = escapeRegex(search);
@@ -31,10 +44,14 @@ app.get('/api/listings', async (req, res) => {
       { 'address.suburb': { $regex: pattern, $options: 'i' } }
     ]
   };
+  if (minBeds !== undefined) {
+    filter.beds = { $gte: minBeds };
+  }
   const projection = {
     name: 1,
     'address.market': 1,
     'address.suburb': 1,
+    beds: 1,
     price: 1,
     'review_scores.review_scores_rating': 1,
     'images.picture_url': 1,
@@ -57,6 +74,7 @@ app.get('/api/listings', async (req, res) => {
         name: document.name || 'Unnamed listing',
         city: document.address?.market || '',
         neighborhood: document.address?.suburb || '',
+        beds: Number.isFinite(document.beds) ? document.beds : null,
         price: Number.isFinite(price) ? price : null,
         rating: Number.isFinite(rating) ? rating : null,
         photo: document.images?.picture_url || ''
