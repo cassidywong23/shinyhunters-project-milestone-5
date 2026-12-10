@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f6f2">
+    <title>Stayfinder | Find your next stay</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Stayfinder home">
+        <span class="brand-mark" aria-hidden="true">s</span>
+        <span>stayfinder</span>
+      </a>
+      <span class="topbar-note">Find a place that feels like yours</span>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">A good trip starts here</p>
+        <h1 id="page-title">Somewhere new<br>is calling.</h1>
+        <p class="intro-copy">Explore stays from around the world. Search a city or neighborhood to get started.</p>
+
+        <form id="search-form" class="search-form">
+          <label for="search-input">Where do you want to go?</label>
+          <div class="search-row">
+            <input id="search-input" name="q" type="search" placeholder="Try Porto or Mile End" maxlength="80" autocomplete="off">
+            <button type="submit"><span>Search stays</span><span aria-hidden="true">→</span></button>
+          </div>
+        </form>
+      </section>
+
+      <section class="results-section" aria-labelledby="results-heading">
+        <div class="results-heading">
+          <div>
+            <p class="eyebrow">Handpicked for you</p>
+            <h2 id="results-heading">Places to stay</h2>
+          </div>
+          <p id="result-count" class="result-count" aria-live="polite"></p>
+        </div>
+        <p id="status" class="status" role="status">Search a city or neighborhood to see matching stays.</p>
+        <div id="results" class="listing-grid"></div>
+      </section>
+    </main>
+
+    <footer>Real stays, straight from the listings.</footer>
+  </body>
+</html>
