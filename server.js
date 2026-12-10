@@ -18,6 +18,7 @@ app.use(express.static('public'));
 app.get('/api/listings', async (req, res) => {
   const search = typeof req.query.q === 'string' ? req.query.q.trim() : '';
   const minBedsParameter = req.query.minBeds;
+  const maxBedsParameter = req.query.maxBeds;
   const offsetParameter = req.query.offset;
 
   if (!search) {
@@ -30,13 +31,29 @@ app.get('/api/listings', async (req, res) => {
   let minBeds;
   if (minBedsParameter !== undefined && minBedsParameter !== '') {
     if (typeof minBedsParameter !== 'string') {
-      return res.status(400).json({ error: 'Minimum beds must be a whole number from 1 to 25.' });
+      return res.status(400).json({ error: 'Bed values must be whole numbers from 0 to 25.' });
     }
 
     minBeds = Number(minBedsParameter);
-    if (!Number.isInteger(minBeds) || minBeds < 1 || minBeds > 25) {
-      return res.status(400).json({ error: 'Minimum beds must be a whole number from 1 to 25.' });
+    if (!Number.isInteger(minBeds) || minBeds < 0 || minBeds > 25) {
+      return res.status(400).json({ error: 'Bed values must be whole numbers from 0 to 25.' });
     }
+  }
+
+  let maxBeds;
+  if (maxBedsParameter !== undefined && maxBedsParameter !== '') {
+    if (typeof maxBedsParameter !== 'string') {
+      return res.status(400).json({ error: 'Bed values must be whole numbers from 0 to 25.' });
+    }
+
+    maxBeds = Number(maxBedsParameter);
+    if (!Number.isInteger(maxBeds) || maxBeds < 0 || maxBeds > 25) {
+      return res.status(400).json({ error: 'Bed values must be whole numbers from 0 to 25.' });
+    }
+  }
+
+  if (minBeds !== undefined && maxBeds !== undefined && minBeds > maxBeds) {
+    return res.status(400).json({ error: 'Minimum beds cannot exceed maximum beds.' });
   }
 
   let offset = 0;
@@ -58,8 +75,15 @@ app.get('/api/listings', async (req, res) => {
       { 'address.suburb': { $regex: pattern, $options: 'i' } }
     ]
   };
-  if (minBeds !== undefined) {
-    filter.beds = { $gte: minBeds };
+  const hasBedFilter = minBeds !== undefined || maxBeds !== undefined;
+  if (hasBedFilter) {
+    filter.beds = {};
+    if (minBeds !== undefined) {
+      filter.beds.$gte = minBeds;
+    }
+    if (maxBeds !== undefined) {
+      filter.beds.$lte = maxBeds;
+    }
   }
   const projection = {
     name: 1,
@@ -71,7 +95,7 @@ app.get('/api/listings', async (req, res) => {
     'images.picture_url': 1,
     _id: 0
   };
-  const sort = minBeds === undefined ? { name: 1 } : { beds: 1, name: 1 };
+  const sort = hasBedFilter ? { beds: 1, name: 1 } : { name: 1 };
 
   try {
     const documents = await client.db(databaseName)

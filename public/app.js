@@ -1,11 +1,50 @@
 const form = document.querySelector('#search-form');
 const input = document.querySelector('#search-input');
-const bedsInput = document.querySelector('#beds-input');
+const minBedsInput = document.querySelector('#min-beds');
+const maxBedsInput = document.querySelector('#max-beds');
+const minBedsValue = document.querySelector('#min-beds-value');
+const maxBedsValue = document.querySelector('#max-beds-value');
+const bedRangeSummary = document.querySelector('#bed-range-summary');
 const results = document.querySelector('#results');
 const status = document.querySelector('#status');
 const resultCount = document.querySelector('#result-count');
 const loadMoreButton = document.querySelector('#load-more');
 let activeSearch = null;
+
+function describeBedRange(minBeds, maxBeds) {
+  if (minBeds === 0 && maxBeds === 25) {
+    return 'Any beds';
+  }
+  if (minBeds === maxBeds) {
+    return `${minBeds} ${minBeds === 1 ? 'bed' : 'beds'}`;
+  }
+  if (minBeds === 0) {
+    return `Up to ${maxBeds} beds`;
+  }
+  if (maxBeds === 25) {
+    return `${minBeds}+ beds`;
+  }
+  return `${minBeds}–${maxBeds} beds`;
+}
+
+function updateBedRange(changedRange) {
+  let minBeds = Number(minBedsInput.value);
+  let maxBeds = Number(maxBedsInput.value);
+
+  if (minBeds > maxBeds) {
+    if (changedRange === 'min') {
+      maxBeds = minBeds;
+      maxBedsInput.value = String(maxBeds);
+    } else {
+      minBeds = maxBeds;
+      minBedsInput.value = String(minBeds);
+    }
+  }
+
+  minBedsValue.textContent = String(minBeds);
+  maxBedsValue.textContent = String(maxBeds);
+  bedRangeSummary.textContent = describeBedRange(minBeds, maxBeds);
+}
 
 function makeListingCard(listing) {
   const card = document.createElement('article');
@@ -73,7 +112,8 @@ function makeListingCard(listing) {
 async function loadListings(append = false) {
   if (!append) {
     const query = input.value.trim();
-    const minBeds = bedsInput.value.trim();
+    const minBeds = Number(minBedsInput.value);
+    const maxBeds = Number(maxBedsInput.value);
 
     if (!query) {
       results.replaceChildren();
@@ -84,7 +124,12 @@ async function loadListings(append = false) {
       return;
     }
 
-    activeSearch = { query, minBeds };
+    const hasBedFilter = minBeds > 0 || maxBeds < 25;
+    activeSearch = {
+      query,
+      minBeds: hasBedFilter ? minBeds : undefined,
+      maxBeds: hasBedFilter ? maxBeds : undefined
+    };
     status.textContent = 'Finding stays…';
     resultCount.textContent = '';
     results.replaceChildren();
@@ -100,8 +145,11 @@ async function loadListings(append = false) {
     q: activeSearch.query,
     offset: String(offset)
   });
-  if (activeSearch.minBeds) {
+  if (activeSearch.minBeds !== undefined) {
     searchParams.set('minBeds', activeSearch.minBeds);
+  }
+  if (activeSearch.maxBeds !== undefined) {
+    searchParams.set('maxBeds', activeSearch.maxBeds);
   }
   loadMoreButton.disabled = true;
   try {
@@ -115,7 +163,9 @@ async function loadListings(append = false) {
     }
 
     if (payload.listings.length === 0 && !append) {
-      const bedNote = activeSearch.minBeds ? ` with at least ${activeSearch.minBeds} beds` : '';
+      const bedNote = activeSearch.minBeds === undefined
+        ? ''
+        : ` in the ${describeBedRange(activeSearch.minBeds, activeSearch.maxBeds).toLowerCase()} range`;
       status.textContent = `No stays found for “${activeSearch.query}”${bedNote}. Try another search.`;
       return;
     }
@@ -137,4 +187,6 @@ form.addEventListener('submit', (event) => {
   loadListings();
 });
 
+minBedsInput.addEventListener('input', () => updateBedRange('min'));
+maxBedsInput.addEventListener('input', () => updateBedRange('max'));
 loadMoreButton.addEventListener('click', () => loadListings(true));
