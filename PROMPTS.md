@@ -6,3 +6,5 @@ One line per request to the AI: date, the prompt, what it did. (The agent adds t
 
 2026-12-10 — “Our app helps friends plan trips together through a bed filter and shared trip board where users can add and vote on listings. Our database challenge is preventing double bookings with a unique index. So we should do the first filter first.” — Added a minimum-beds filter to listing search and displayed bed counts on matching cards.
 
+2026-12-10 — “Error. can we see the ones with the minum beds first then any other ones with more. cuz i put in 3 minium beds but saw some lsitings with 10 but if its group that knows they want 3 then it should be 3 bed listings first and then 4 and 5 ...” — Sorted filtered listings from the requested minimum upward and added pagination so larger-bed listings remain reachable.
+

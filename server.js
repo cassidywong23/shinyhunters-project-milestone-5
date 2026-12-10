@@ -7,6 +7,7 @@ const app = express();
 const port = Number(process.env.PORT) || 3000;
 const databaseName = process.env.MONGODB_DB || 'sample_airbnb';
 const client = new MongoClient(process.env.MONGODB_URI);
+const pageSize = 24;
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -17,9 +18,10 @@ app.use(express.static('public'));
 app.get('/api/listings', async (req, res) => {
   const search = typeof req.query.q === 'string' ? req.query.q.trim() : '';
   const minBedsParameter = req.query.minBeds;
+  const offsetParameter = req.query.offset;
 
   if (!search) {
-    return res.json([]);
+    return res.json({ listings: [], hasMore: false });
   }
   if (search.length > 80) {
     return res.status(400).json({ error: 'Search must be 80 characters or fewer.' });
@@ -34,6 +36,18 @@ app.get('/api/listings', async (req, res) => {
     minBeds = Number(minBedsParameter);
     if (!Number.isInteger(minBeds) || minBeds < 1 || minBeds > 25) {
       return res.status(400).json({ error: 'Minimum beds must be a whole number from 1 to 25.' });
+    }
+  }
+
+  let offset = 0;
+  if (offsetParameter !== undefined) {
+    if (typeof offsetParameter !== 'string' || !/^\d+$/.test(offsetParameter)) {
+      return res.status(400).json({ error: 'Result offset must be a non-negative whole number.' });
+    }
+
+    offset = Number(offsetParameter);
+    if (!Number.isSafeInteger(offset) || offset > 10000) {
+      return res.status(400).json({ error: 'Result offset is out of range.' });
     }
   }
 
@@ -57,16 +71,19 @@ app.get('/api/listings', async (req, res) => {
     'images.picture_url': 1,
     _id: 0
   };
+  const sort = minBeds === undefined ? { name: 1 } : { beds: 1, name: 1 };
 
   try {
     const documents = await client.db(databaseName)
       .collection('listingsAndReviews')
       .find(filter, { projection })
-      .sort({ name: 1 })
-      .limit(24)
+      .sort(sort)
+      .skip(offset)
+      .limit(pageSize + 1)
       .toArray();
 
-    const listings = documents.map((document) => {
+    const hasMore = documents.length > pageSize;
+    const listings = documents.slice(0, pageSize).map((document) => {
       const price = document.price ? Number(document.price.toString()) : null;
       const rating = document.review_scores?.review_scores_rating;
 
@@ -81,7 +98,7 @@ app.get('/api/listings', async (req, res) => {
       };
     });
 
-    return res.json(listings);
+    return res.json({ listings, hasMore });
   } catch (error) {
     console.error('Listing search failed:', error.message);
     return res.status(500).json({ error: 'Listings could not be loaded. Please try again.' });

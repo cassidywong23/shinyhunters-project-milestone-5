@@ -218,6 +218,33 @@ h2 {
   gap: 27px 22px;
 }
 
+.load-more {
+  display: block;
+  margin: 28px auto 0;
+  padding: 12px 20px;
+  border: 1px solid var(--green);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--green);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.load-more:hover {
+  background: var(--cream);
+}
+
+.load-more:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.load-more[hidden] {
+  display: none;
+}
+
 .listing-card {
   min-width: 0;
   overflow: hidden;

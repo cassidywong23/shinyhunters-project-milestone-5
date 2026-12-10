@@ -4,6 +4,8 @@ const bedsInput = document.querySelector('#beds-input');
 const results = document.querySelector('#results');
 const status = document.querySelector('#status');
 const resultCount = document.querySelector('#result-count');
+const loadMoreButton = document.querySelector('#load-more');
+let activeSearch = null;
 
 function makeListingCard(listing) {
   const card = document.createElement('article');
@@ -68,44 +70,71 @@ function makeListingCard(listing) {
   return card;
 }
 
-form.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const query = input.value.trim();
-  const minBeds = bedsInput.value.trim();
+async function loadListings(append = false) {
+  if (!append) {
+    const query = input.value.trim();
+    const minBeds = bedsInput.value.trim();
 
-  if (!query) {
-    results.replaceChildren();
+    if (!query) {
+      results.replaceChildren();
+      resultCount.textContent = '';
+      loadMoreButton.hidden = true;
+      status.textContent = 'Enter a city or neighborhood to find matching stays, then narrow by beds.';
+      input.focus();
+      return;
+    }
+
+    activeSearch = { query, minBeds };
+    status.textContent = 'Finding stays…';
     resultCount.textContent = '';
-    status.textContent = 'Enter a city or neighborhood to find matching stays, then narrow by beds.';
-    input.focus();
+    results.replaceChildren();
+    loadMoreButton.hidden = true;
+  }
+
+  if (!activeSearch) {
     return;
   }
 
-  status.textContent = 'Finding stays…';
-  resultCount.textContent = '';
-  results.replaceChildren();
-
+  const offset = append ? results.childElementCount : 0;
+  const searchParams = new URLSearchParams({
+    q: activeSearch.query,
+    offset: String(offset)
+  });
+  if (activeSearch.minBeds) {
+    searchParams.set('minBeds', activeSearch.minBeds);
+  }
+  loadMoreButton.disabled = true;
   try {
-    const searchParams = new URLSearchParams({ q: query });
-    if (minBeds) {
-      searchParams.set('minBeds', minBeds);
-    }
     const response = await fetch(`/api/listings?${searchParams}`);
     const payload = await response.json();
     if (!response.ok) {
       throw new Error(payload.error || 'Search failed.');
     }
+    if (!Array.isArray(payload.listings) || typeof payload.hasMore !== 'boolean') {
+      throw new Error('The search response was invalid. Please try again.');
+    }
 
-    if (payload.length === 0) {
-      const bedNote = minBeds ? ` with at least ${minBeds} beds` : '';
-      status.textContent = `No stays found for “${query}”${bedNote}. Try another search.`;
+    if (payload.listings.length === 0 && !append) {
+      const bedNote = activeSearch.minBeds ? ` with at least ${activeSearch.minBeds} beds` : '';
+      status.textContent = `No stays found for “${activeSearch.query}”${bedNote}. Try another search.`;
       return;
     }
 
     status.textContent = '';
-    resultCount.textContent = `${payload.length} ${payload.length === 1 ? 'stay' : 'stays'}`;
-    results.append(...payload.map(makeListingCard));
+    results.append(...payload.listings.map(makeListingCard));
+    const shown = results.childElementCount;
+    resultCount.textContent = `Showing ${shown}${payload.hasMore ? '+' : ''} stays`;
+    loadMoreButton.hidden = !payload.hasMore;
   } catch (error) {
     status.textContent = error.message || 'Could not load stays. Please try again.';
+  } finally {
+    loadMoreButton.disabled = false;
   }
+}
+
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  loadListings();
 });
+
+loadMoreButton.addEventListener('click', () => loadListings(true));
