@@ -9,6 +9,8 @@ const results = document.querySelector('#results');
 const status = document.querySelector('#status');
 const resultCount = document.querySelector('#result-count');
 const loadMoreButton = document.querySelector('#load-more');
+const tripBoard = document.querySelector('#trip-board');
+const boardStatus = document.querySelector('#board-status');
 let activeSearch = null;
 
 function describeBedRange(minBeds, maxBeds) {
@@ -105,6 +107,13 @@ function makeListingCard(listing) {
 
   summary.append(price, rating);
   details.append(locationLabel, name, summary);
+
+  const addButton = document.createElement('button');
+  addButton.type = 'button';
+  addButton.className = 'add-to-board';
+  addButton.textContent = 'Add to trip board';
+  addButton.addEventListener('click', () => addListingToBoard(listing, addButton));
+  details.append(addButton);
   card.append(imageFrame, details);
   return card;
 }
@@ -182,6 +191,111 @@ async function loadListings(append = false) {
   }
 }
 
+function makeBoardCard(listing) {
+  const card = document.createElement('article');
+  card.className = 'board-card';
+
+  const photo = document.createElement('div');
+  photo.className = 'board-photo';
+  if (listing.photo) {
+    const image = document.createElement('img');
+    image.src = listing.photo;
+    image.alt = listing.name;
+    image.loading = 'lazy';
+    image.addEventListener('error', () => {
+      image.remove();
+      photo.textContent = 'Photo unavailable';
+    }, { once: true });
+    photo.append(image);
+  } else {
+    photo.textContent = 'Photo unavailable';
+  }
+
+  const details = document.createElement('div');
+  details.className = 'board-details';
+  const location = [listing.neighborhood, listing.city].filter(Boolean).join(' · ');
+  const locationLabel = document.createElement('p');
+  locationLabel.className = 'board-location';
+  locationLabel.textContent = location || 'A lovely place to stay';
+
+  const name = document.createElement('h3');
+  name.textContent = listing.name;
+
+  const vote = document.createElement('button');
+  vote.type = 'button';
+  vote.className = 'vote-button';
+  vote.setAttribute('aria-label', `Vote for ${listing.name}`);
+  const voteCount = document.createElement('strong');
+  voteCount.textContent = String(listing.votes);
+  const voteLabel = document.createElement('span');
+  voteLabel.textContent = listing.votes === 1 ? 'vote' : 'votes';
+  vote.append(voteCount, voteLabel);
+  vote.addEventListener('click', () => voteForListing(listing.id, voteCount, voteLabel, vote));
+
+  details.append(locationLabel, name);
+  card.append(photo, details, vote);
+  return card;
+}
+
+async function loadTripBoard() {
+  boardStatus.textContent = 'Loading the shared board…';
+  try {
+    const response = await fetch('/api/trip-board');
+    const payload = await response.json();
+    if (!response.ok) {
+      throw new Error(payload.error || 'Could not load the trip board.');
+    }
+    tripBoard.replaceChildren(...payload.listings.map(makeBoardCard));
+    boardStatus.textContent = payload.listings.length === 0
+      ? 'No stays have been added yet. Search for a stay, then add it to the board.'
+      : '';
+  } catch (error) {
+    boardStatus.textContent = error.message || 'Could not load the trip board.';
+  }
+}
+
+async function addListingToBoard(listing, button) {
+  button.disabled = true;
+  button.textContent = 'Adding…';
+  try {
+    const response = await fetch('/api/trip-board', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(listing)
+    });
+    const payload = await response.json();
+    if (!response.ok) {
+      throw new Error(payload.error || 'Could not add the listing.');
+    }
+    await loadTripBoard();
+    button.textContent = payload.added ? 'Added to board' : 'Already on board';
+    boardStatus.textContent = payload.added
+      ? `Added “${listing.name}” to the shared trip board.`
+      : `“${listing.name}” is already on the shared trip board.`;
+  } catch (error) {
+    button.disabled = false;
+    button.textContent = 'Try adding again';
+    boardStatus.textContent = error.message || 'Could not add the listing.';
+  }
+}
+
+async function voteForListing(id, voteCount, voteLabel, button) {
+  button.disabled = true;
+  try {
+    const response = await fetch(`/api/trip-board/${encodeURIComponent(id)}/vote`, {
+      method: 'POST'
+    });
+    const payload = await response.json();
+    if (!response.ok) {
+      throw new Error(payload.error || 'Could not record the vote.');
+    }
+    await loadTripBoard();
+  } catch (error) {
+    button.disabled = false;
+    boardStatus.textContent = error.message || 'Could not record the vote.';
+  }
+}
+
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   loadListings();
@@ -190,3 +304,4 @@ form.addEventListener('submit', (event) => {
 minBedsInput.addEventListener('input', () => updateBedRange('min'));
 maxBedsInput.addEventListener('input', () => updateBedRange('max'));
 loadMoreButton.addEventListener('click', () => loadListings(true));
+loadTripBoard();

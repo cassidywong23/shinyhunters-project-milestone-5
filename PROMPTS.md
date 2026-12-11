@@ -9,4 +9,5 @@ One line per request to the AI: date, the prompt, what it did. (The agent adds t
 2026-12-10 — “Error. can we see the ones with the minum beds first then any other ones with more. cuz i put in 3 minium beds but saw some lsitings with 10 but if its group that knows they want 3 then it should be 3 bed listings first and then 4 and 5 ...” — Sorted filtered listings from the requested minimum upward and added pagination so larger-bed listings remain reachable.
 
 2026-12-10 — “wait actually can we do a slider so we can do 3 to 5 beds for example” — Replaced the minimum-bed input with minimum and maximum bed sliders and added an inclusive bed-range filter.
+2026-12-11 — “Our app: User: a group of friends planning a trip together. Feature 1: bed filter. Feature 2 (saves data): one shared trip board. Anyone can add a listing and vote on it, and the board is sorted by votes.” — Added an Add to trip board button, a team-specific MongoDB board, duplicate-safe listing adds, live vote controls, and a board sorted by vote count.
 

@@ -1,19 +1,22 @@
 require('dotenv').config();
 
 const express = require('express');
-const { MongoClient } = require('mongodb');
+const { MongoClient, ObjectId } = require('mongodb');
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
 const databaseName = process.env.MONGODB_DB || 'sample_airbnb';
 const client = new MongoClient(process.env.MONGODB_URI);
 const pageSize = 24;
+const appDatabaseName = process.env.APP_DB || 'info430_apps';
+const team = process.env.TEAM;
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 app.use(express.static('public'));
+app.use(express.json({ limit: '32kb' }));
 
 app.get('/api/listings', async (req, res) => {
   const search = typeof req.query.q === 'string' ? req.query.q.trim() : '';
@@ -86,14 +89,14 @@ app.get('/api/listings', async (req, res) => {
     }
   }
   const projection = {
+    _id: 1,
     name: 1,
     'address.market': 1,
     'address.suburb': 1,
     beds: 1,
     price: 1,
     'review_scores.review_scores_rating': 1,
-    'images.picture_url': 1,
-    _id: 0
+    'images.picture_url': 1
   };
   const sort = hasBedFilter ? { beds: 1, name: 1 } : { name: 1 };
 
@@ -112,6 +115,7 @@ app.get('/api/listings', async (req, res) => {
       const rating = document.review_scores?.review_scores_rating;
 
       return {
+        listingId: document._id.toString(),
         name: document.name || 'Unnamed listing',
         city: document.address?.market || '',
         neighborhood: document.address?.suburb || '',
@@ -129,12 +133,123 @@ app.get('/api/listings', async (req, res) => {
   }
 });
 
+function tripBoardCollection() {
+  if (!team) {
+    throw new Error('TEAM is missing.');
+  }
+  return client.db(appDatabaseName).collection(`${team}_trip_board`);
+}
+
+function cleanBoardText(value, maximumLength) {
+  return typeof value === 'string' ? value.trim().slice(0, maximumLength) : '';
+}
+
+app.get('/api/trip-board', async (req, res) => {
+  try {
+    const listings = await tripBoardCollection()
+      .find({}, { projection: { listingKey: 0 } })
+      .sort({ votes: -1, name: 1 })
+      .toArray();
+
+    return res.json({
+      listings: listings.map((listing) => ({
+        id: listing._id.toString(),
+        listingId: listing.listingId,
+        name: listing.name,
+        city: listing.city,
+        neighborhood: listing.neighborhood,
+        beds: listing.beds,
+        price: listing.price,
+        rating: listing.rating,
+        photo: listing.photo,
+        votes: listing.votes
+      }))
+    });
+  } catch (error) {
+    console.error('Trip board load failed:', error.message);
+    return res.status(500).json({ error: 'The shared trip board could not be loaded.' });
+  }
+});
+
+app.post('/api/trip-board', async (req, res) => {
+  const listing = req.body && typeof req.body === 'object' ? req.body : {};
+  const name = cleanBoardText(listing.name, 160);
+  const listingId = cleanBoardText(listing.listingId, 80);
+
+  if (!name || !listingId) {
+    return res.status(400).json({ error: 'A valid listing is required.' });
+  }
+
+  const beds = Number.isInteger(listing.beds) && listing.beds >= 0 && listing.beds <= 25
+    ? listing.beds
+    : null;
+  const price = typeof listing.price === 'number' && Number.isFinite(listing.price) && listing.price >= 0
+    ? listing.price
+    : null;
+  const rating = typeof listing.rating === 'number' && Number.isFinite(listing.rating) && listing.rating >= 0
+    ? listing.rating
+    : null;
+
+  try {
+    const collection = tripBoardCollection();
+    const existing = await collection.findOne({ listingId });
+    if (existing) {
+      return res.json({ added: false, id: existing._id.toString() });
+    }
+
+    const result = await collection.insertOne({
+      listingId,
+      name,
+      city: cleanBoardText(listing.city, 80),
+      neighborhood: cleanBoardText(listing.neighborhood, 80),
+      beds,
+      price,
+      rating,
+      photo: cleanBoardText(listing.photo, 500),
+      votes: 1,
+      createdAt: new Date()
+    });
+    return res.status(201).json({ added: true, id: result.insertedId.toString() });
+  } catch (error) {
+    console.error('Trip board add failed:', error.message);
+    return res.status(500).json({ error: 'The listing could not be added to the trip board.' });
+  }
+});
+
+app.post('/api/trip-board/:id/vote', async (req, res) => {
+  if (!ObjectId.isValid(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid listing ID.' });
+  }
+
+  try {
+    const result = await tripBoardCollection().findOneAndUpdate(
+      { _id: new ObjectId(req.params.id) },
+      { $inc: { votes: 1 } },
+      { returnDocument: 'after' }
+    );
+    if (!result) {
+      return res.status(404).json({ error: 'That listing is not on the trip board.' });
+    }
+    return res.json({ id: req.params.id, votes: result.votes });
+  } catch (error) {
+    console.error('Trip board vote failed:', error.message);
+    return res.status(500).json({ error: 'The vote could not be recorded.' });
+  }
+});
+
 async function start() {
   if (!process.env.MONGODB_URI) {
     throw new Error('MONGODB_URI is missing. Add your database connection to .env.');
   }
 
   await client.connect();
+  if (!team) {
+    throw new Error('TEAM is missing. Set TEAM to a value such as team7.');
+  }
+  await tripBoardCollection().createIndex(
+    { listingId: 1 },
+    { unique: true, sparse: true, name: 'unique_listing_id' }
+  );
   const forwardingDomain = process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN;
   const url = process.env.CODESPACE_NAME && forwardingDomain
     ? `https://${process.env.CODESPACE_NAME}-${port}.${forwardingDomain}`
