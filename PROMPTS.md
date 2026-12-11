@@ -10,4 +10,5 @@ One line per request to the AI: date, the prompt, what it did. (The agent adds t
 
 2026-12-10 — “wait actually can we do a slider so we can do 3 to 5 beds for example” — Replaced the minimum-bed input with minimum and maximum bed sliders and added an inclusive bed-range filter.
 2026-12-11 — “Our app: User: a group of friends planning a trip together. Feature 1: bed filter. Feature 2 (saves data): one shared trip board. Anyone can add a listing and vote on it, and the board is sorted by votes.” — Added an Add to trip board button, a team-specific MongoDB board, duplicate-safe listing adds, live vote controls, and a board sorted by vote count.
+2026-12-11 — “add in **Database challenge: **no double booking. A unique index on (listingId, night) makes MongoDB refuse the second booking, even when two people click at the same instant.” — Added a one-night booking flow with a team-specific bookings collection, a unique compound index, and a clear conflict response when a night is already taken.
 

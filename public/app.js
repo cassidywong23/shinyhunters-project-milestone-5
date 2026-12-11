@@ -114,6 +114,33 @@ function makeListingCard(listing) {
   addButton.textContent = 'Add to trip board';
   addButton.addEventListener('click', () => addListingToBoard(listing, addButton));
   details.append(addButton);
+
+  const bookingForm = document.createElement('form');
+  bookingForm.className = 'booking-form';
+  const nightLabel = document.createElement('label');
+  nightLabel.textContent = 'Book a night';
+  const nightInput = document.createElement('input');
+  nightInput.type = 'date';
+  nightInput.min = new Date().toISOString().slice(0, 10);
+  nightInput.required = true;
+  nightInput.setAttribute('aria-label', `Night to book for ${listing.name}`);
+  nightLabel.append(nightInput);
+
+  const bookingButton = document.createElement('button');
+  bookingButton.type = 'submit';
+  bookingButton.className = 'book-night';
+  bookingButton.textContent = 'Book this night';
+  const bookingStatus = document.createElement('p');
+  bookingStatus.className = 'booking-status';
+  bookingStatus.setAttribute('role', 'status');
+  bookingStatus.setAttribute('aria-live', 'polite');
+  bookingForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    bookNight(listing, nightInput.value, bookingStatus, bookingButton);
+  });
+  bookingForm.append(nightLabel, bookingButton, bookingStatus);
+  details.append(bookingForm);
+
   card.append(imageFrame, details);
   return card;
 }
@@ -276,6 +303,35 @@ async function addListingToBoard(listing, button) {
     button.disabled = false;
     button.textContent = 'Try adding again';
     boardStatus.textContent = error.message || 'Could not add the listing.';
+  }
+}
+
+async function bookNight(listing, night, status, button) {
+  if (!night) {
+    status.textContent = 'Choose a night first.';
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = 'Booking…';
+  status.textContent = '';
+  try {
+    const response = await fetch('/api/bookings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ listingId: listing.listingId, night })
+    });
+    const payload = await response.json();
+    if (!response.ok) {
+      throw new Error(payload.error || 'Could not book this night.');
+    }
+
+    button.textContent = 'Booked';
+    status.textContent = `Booked ${night} for ${listing.name}.`;
+  } catch (error) {
+    button.disabled = false;
+    button.textContent = 'Try booking again';
+    status.textContent = error.message || 'Could not book this night.';
   }
 }
 

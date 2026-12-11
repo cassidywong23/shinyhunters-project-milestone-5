@@ -22,7 +22,7 @@ You do three things. The AI agent does the rest.
 
 **2. Ask the agent to set up and build.** Paste this into the Copilot chat box and press Enter:
 
-> Set up this project for me: ask me for the class password and put it in .env, set TEAM to my team (ask me), and run npm run check to make sure you can reach the database. Then look at a few real documents in sample_airbnb.listingsAndReviews and build my first page: a search box for city or neighborhood, showing the matching listings as cards with photo, name, price per night and rating. Start the app and tell me how to open it.
+Set up this project for me: ask me for the class password and put it in .env, set TEAM to my team (ask me), and run npm run check to make sure you can reach the database. Then look at a few real documents in sample_airbnb.listingsAndReviews and build my first page: a search box for city or neighborhood, showing the matching listings as cards with photo, name, price per night and rating. Start the app and tell me how to open it.
 
 *What's happening:* Copilot works as an agent: it reads the files here, writes new ones and runs commands, following the rules in `AGENTS.md`. The password goes in `.env`, which never goes to GitHub. The app it builds has three parts: a web page, a small server that runs the database queries, and the class MongoDB with 5,500 Airbnb listings.
 **You should see:** the agent asking for the password (it's on the Canvas Course Schedule page), then saying it connected, then new files appearing on the left. Approve what it asks to do.
@@ -45,7 +45,7 @@ Ideas: a budget traveler (price filters, a saved trip list), a host (compare my 
 
 Pick one and show it working:
 - **Fast search.** Add an index that your search uses. Show documents examined before and after (Atlas or `explain()`).
-- **No double booking.** Let users book nights. Two people booking the same night at the same time must not both succeed.
+- **No double booking.** Let users book nights. A unique index on `(listingId, night)` makes MongoDB reject a second booking for the same listing and night, including simultaneous attempts.
 - **A dashboard.** A chart page fed by an aggregation pipeline the database runs (not a loop in JavaScript).
 
 ## Tips

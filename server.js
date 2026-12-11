@@ -140,8 +140,24 @@ function tripBoardCollection() {
   return client.db(appDatabaseName).collection(`${team}_trip_board`);
 }
 
+function bookingCollection() {
+  if (!team) {
+    throw new Error('TEAM is missing.');
+  }
+  return client.db(appDatabaseName).collection(`${team}_bookings`);
+}
+
 function cleanBoardText(value, maximumLength) {
   return typeof value === 'string' ? value.trim().slice(0, maximumLength) : '';
+}
+
+function isValidNight(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
 app.get('/api/trip-board', async (req, res) => {
@@ -216,6 +232,41 @@ app.post('/api/trip-board', async (req, res) => {
   }
 });
 
+app.post('/api/bookings', async (req, res) => {
+  const booking = req.body && typeof req.body === 'object' ? req.body : {};
+  const listingId = typeof booking.listingId === 'string' ? booking.listingId.trim() : '';
+  const night = booking.night;
+
+  if (!listingId || listingId.length > 80 || !isValidNight(night)) {
+    return res.status(400).json({ error: 'Choose a valid listing and night.' });
+  }
+  if (night < new Date().toISOString().slice(0, 10)) {
+    return res.status(400).json({ error: 'You cannot book a night in the past.' });
+  }
+
+  try {
+    const listing = await client.db(databaseName)
+      .collection('listingsAndReviews')
+      .findOne({ _id: listingId }, { projection: { _id: 1 } });
+    if (!listing) {
+      return res.status(404).json({ error: 'That listing could not be found.' });
+    }
+
+    await bookingCollection().insertOne({
+      listingId,
+      night,
+      createdAt: new Date()
+    });
+    return res.status(201).json({ booked: true, listingId, night });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ error: 'That night was just booked. Choose another night.' });
+    }
+    console.error('Booking failed:', error.message);
+    return res.status(500).json({ error: 'The night could not be booked. Please try again.' });
+  }
+});
+
 app.post('/api/trip-board/:id/vote', async (req, res) => {
   if (!ObjectId.isValid(req.params.id)) {
     return res.status(400).json({ error: 'Invalid listing ID.' });
@@ -249,6 +300,10 @@ async function start() {
   await tripBoardCollection().createIndex(
     { listingId: 1 },
     { unique: true, sparse: true, name: 'unique_listing_id' }
+  );
+  await bookingCollection().createIndex(
+    { listingId: 1, night: 1 },
+    { unique: true, name: 'unique_booking_listing_night' }
   );
   const forwardingDomain = process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN;
   const url = process.env.CODESPACE_NAME && forwardingDomain
