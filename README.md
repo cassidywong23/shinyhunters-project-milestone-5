@@ -1,3 +1,8 @@
+# Video Demo Walkthrough
+Link: https://drive.google.com/file/d/19BOpLwpV8yW4501Y5nEDECVCNpbT33tk/view?usp=sharing
+
+Our app helps friends plan trips together through a bed filter and shared trip board where users can add and vote on listings. Our database challenge is preventing double bookings with a unique index.
+
 # Your app on real data
 
 Build a working web app on 5,500 real Airbnb listings (photos, prices, reviews, neighborhoods).
