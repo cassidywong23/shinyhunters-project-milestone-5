@@ -1,5 +1,5 @@
 # Video Demo Walkthrough
-Link: https://drive.google.com/file/d/19BOpLwpV8yW4501Y5nEDECVCNpbT33tk/view?usp=sharing
+Link: https://drive.google.com/file/d/1y6A3fc0OT3KDGDMfF9WkVHnNg6FznOag/view?usp=sharing
 
 Our app helps friends plan trips together through a bed filter and shared trip board where users can add and vote on listings. Our database challenge is preventing double bookings with a unique index.
 
